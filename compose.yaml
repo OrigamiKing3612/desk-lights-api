@@ -1,0 +1,21 @@
+services:
+  desk-lights:
+    build: .
+    restart: unless-stopped
+    # D-Bus rejects user IDs that do not exist on the host.
+    user: "${LIGHTS_UID:?Set LIGHTS_UID to a host user ID, from id -u}:${LIGHTS_GID:?Set LIGHTS_GID to a host group ID, from id -g}"
+    read_only: true
+    cap_drop:
+      - ALL
+    # Docker's default AppArmor profile on Ubuntu blocks D-Bus messages to BlueZ.
+    security_opt:
+      - apparmor=unconfined
+      - no-new-privileges
+    environment:
+      LIGHTS_API_TOKEN: "${LIGHTS_API_TOKEN:?Set LIGHTS_API_TOKEN to a strong secret}"
+      LIGHTS_LISTEN_ADDR: 0.0.0.0:8089
+    volumes:
+      # Mount the directory, so a D-Bus restart does not leave a stale socket.
+      - /run/dbus:/run/dbus:ro
+    ports:
+      - "127.0.0.1:8089:8089"
