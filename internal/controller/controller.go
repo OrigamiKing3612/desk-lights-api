@@ -25,10 +25,11 @@ type Color struct {
 
 // Status holds what was requested. The lights do not report their state.
 type Status struct {
-	LightsReady        bool       `json:"lightsReady"`
-	LastRequestedPower *string    `json:"lastRequestedPower"`
-	LastRequestedColor *Color     `json:"lastRequestedColor"`
-	LastCommandAt      *time.Time `json:"lastCommandAt"`
+	LightsReady             bool       `json:"lightsReady"`
+	LastRequestedPower      *string    `json:"lastRequestedPower"`
+	LastRequestedColor      *Color     `json:"lastRequestedColor"`
+	LastRequestedBrightness *uint8     `json:"lastRequestedBrightness"`
+	LastCommandAt           *time.Time `json:"lastCommandAt"`
 }
 
 type Lights interface {
@@ -51,10 +52,11 @@ func New(lights Lights, log *slog.Logger) *Controller {
 		gate:   make(chan struct{}, 1),
 		mu:     sync.RWMutex{},
 		status: Status{
-			LightsReady:        false,
-			LastRequestedPower: nil,
-			LastRequestedColor: nil,
-			LastCommandAt:      nil,
+			LightsReady:             false,
+			LastRequestedPower:      nil,
+			LastRequestedColor:      nil,
+			LastRequestedBrightness: nil,
+			LastCommandAt:           nil,
 		},
 	}
 }
@@ -126,6 +128,13 @@ func (c *Controller) Power(ctx context.Context, on bool) error {
 func (c *Controller) Color(ctx context.Context, color Color) error {
 	return c.execute(ctx, "color", ble.ColorPacket(color.R, color.G, color.B), func(s *Status) {
 		s.LastRequestedColor = &color
+	})
+}
+
+// Brightness takes a percentage.
+func (c *Controller) Brightness(ctx context.Context, percent uint8) error {
+	return c.execute(ctx, "brightness", ble.BrightnessPacket(percent), func(s *Status) {
+		s.LastRequestedBrightness = &percent
 	})
 }
 

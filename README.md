@@ -14,7 +14,7 @@ docker compose up -d --build
 
 The container mounts `/run/dbus` and runs without root or capabilities. `LIGHTS_UID` must be a user that exists on the host, because D-Bus drops connections from user IDs it does not know. `compose.yaml` turns off Docker's AppArmor profile for this container, because on Ubuntu that profile blocks D-Bus messages to BlueZ.
 
-The port is published on `127.0.0.1:8089` only. To call it from another machine, change the port binding in `compose.yaml` and limit who can reach it. The API has no TLS.
+Port 8089 is open to the network, so other machines can call `http://origami-7:8089`. Every command needs the token, but the API has no TLS, so the token travels unencrypted. Do not expose the port to the internet.
 
 ## Endpoints
 
@@ -23,7 +23,7 @@ The port is published on `127.0.0.1:8089` only. To call it from another machine,
 | `POST /lights/on` | Turns the lights on |
 | `POST /lights/off` | Turns the lights off |
 | `POST /lights/color` | Sets a color from `{"r": 128, "g": 0, "b": 255}` |
-| `POST /lights/brightness`, `POST /lights/effect` | `501`, the packets are not known yet |
+| `POST /lights/brightness` | Sets brightness from `{"brightness": 50}`, 1 to 100. Not yet verified on the lights |
 | `GET /status` | Connection state and the last requested values |
 | `GET /healthz` | `200` while the process runs, no token needed |
 | `GET /readyz` | `200` while the lights are connected, no token needed |

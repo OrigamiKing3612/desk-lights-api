@@ -28,6 +28,11 @@ func (c *fakeControl) Color(_ context.Context, color controller.Color) error {
 	return c.err
 }
 
+func (c *fakeControl) Brightness(_ context.Context, percent uint8) error {
+	c.calls = append(c.calls, fmt.Sprintf("brightness %d", percent))
+	return c.err
+}
+
 func (c *fakeControl) Status() controller.Status { return controller.Status{} }
 
 func request(handler http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
@@ -57,8 +62,12 @@ func TestCommands(t *testing.T) {
 		{"/lights/color", `{"r":1,"g":0,"b":0,"w":1}`, nil, 400, ""},
 		{"/lights/color", `{"r":1,"g":0,"b":0} x`, nil, 400, ""},
 		{"/lights/color", "", nil, 400, ""},
-		{"/lights/brightness", "", nil, 501, ""},
-		{"/lights/effect", "", nil, 501, ""},
+		{"/lights/brightness", `{"brightness":1}`, nil, 200, "brightness 1"},
+		{"/lights/brightness", `{"brightness":100}`, nil, 200, "brightness 100"},
+		{"/lights/brightness", `{"brightness":0}`, nil, 400, ""},
+		{"/lights/brightness", `{"brightness":101}`, nil, 400, ""},
+		{"/lights/brightness", `{}`, nil, 400, ""},
+		{"/lights/brightness", "", nil, 400, ""},
 		{"/lights/on", "", controller.ErrBusy, 429, "power true"},
 		{"/lights/on", "", ble.ErrUnavailable, 503, "power true"},
 		{"/lights/on", "", ble.ErrWrite, 502, "power true"},
@@ -82,7 +91,7 @@ func TestCommands(t *testing.T) {
 
 func TestReadiness(t *testing.T) {
 	handler := New(&fakeControl{calls: nil, err: nil}, "secret", time.Second)
-	for path, want := range map[string]int{"/healthz": 200, "/readyz": 503, "/status": 401} {
+	for path, want := range map[string]int{"/healthz": 200, "/readyz": 503, "/status": 401, "/lights/effect": 404} {
 		if w := request(handler, http.MethodGet, path, "", ""); w.Code != want {
 			t.Errorf("%s: %d, want %d", path, w.Code, want)
 		}

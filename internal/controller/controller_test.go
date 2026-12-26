@@ -70,11 +70,14 @@ func TestCommandsAreSerialized(t *testing.T) {
 		if err := control.Color(t.Context(), Color{R: 128, G: 0, B: 255}); err != nil {
 			t.Fatal(err)
 		}
+		if err := control.Brightness(t.Context(), 50); err != nil {
+			t.Fatal(err)
+		}
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
 		status := control.Status()
-		if lights.writes != 2 || *status.LastRequestedPower != "on" ||
+		if lights.writes != 3 || *status.LastRequestedBrightness != 50 || *status.LastRequestedPower != "on" ||
 			*status.LastRequestedColor != (Color{R: 128, G: 0, B: 255}) || status.LastCommandAt == nil {
 			t.Fatalf("writes %d, status %+v", lights.writes, status)
 		}

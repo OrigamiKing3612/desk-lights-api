@@ -18,4 +18,4 @@ services:
       # Mount the directory, so a D-Bus restart does not leave a stale socket.
       - /run/dbus:/run/dbus:ro
     ports:
-      - "127.0.0.1:8089:8089"
+      - "8089:8089"

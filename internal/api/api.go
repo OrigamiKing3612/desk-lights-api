@@ -21,6 +21,7 @@ import (
 type Control interface {
 	Power(context.Context, bool) error
 	Color(context.Context, controller.Color) error
+	Brightness(context.Context, uint8) error
 	Status() controller.Status
 }
 
@@ -72,11 +73,7 @@ func New(control Control, token string, timeout time.Duration) http.Handler {
 		r.Post("/lights/on", a.power(true))
 		r.Post("/lights/off", a.power(false))
 		r.Post("/lights/color", a.color)
-		for _, p := range []string{"/lights/brightness", "/lights/effect"} {
-			r.Post(p, func(w http.ResponseWriter, r *http.Request) {
-				fail(w, http.StatusNotImplemented, "not_implemented", "Control has not been validated")
-			})
-		}
+		r.Post("/lights/brightness", a.brightness)
 	})
 	return r
 }
@@ -125,22 +122,44 @@ func (a *API) power(on bool) http.HandlerFunc {
 	}
 }
 
+// decode reads a body holding exactly one JSON value with no unknown fields.
+func decode(r *http.Request, body any) error {
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(body); err != nil {
+		return err
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return errors.New("unexpected data after JSON body")
+	}
+	return nil
+}
+
+func (a *API) brightness(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Brightness uint8 `json:"brightness"`
+	}
+	if err := decode(r, &body); err != nil || body.Brightness < 1 || body.Brightness > 100 {
+		fail(w, http.StatusBadRequest, "invalid_brightness", "Body must be JSON with brightness from 1 to 100")
+		return
+	}
+	a.command(w, r, map[string]any{
+		"command":             "brightness",
+		"requestedBrightness": body.Brightness,
+		"result":              "sent",
+		"verified":            false,
+	}, func(ctx context.Context) error {
+		return a.control.Brightness(ctx, body.Brightness)
+	})
+}
+
 func (a *API) color(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		R *uint8 `json:"r"`
 		G *uint8 `json:"g"`
 		B *uint8 `json:"b"`
 	}
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&body)
-	if err == nil {
-		// Only one JSON value is allowed.
-		if _, extra := decoder.Token(); !errors.Is(extra, io.EOF) {
-			err = errors.New("unexpected data after color")
-		}
-	}
-	if err != nil || body.R == nil || body.G == nil || body.B == nil {
+	if err := decode(r, &body); err != nil || body.R == nil || body.G == nil || body.B == nil {
 		fail(w, http.StatusBadRequest, "invalid_color", "Body must be JSON with r, g, and b from 0 to 255")
 		return
 	}
